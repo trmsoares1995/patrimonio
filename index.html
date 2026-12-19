@@ -556,9 +556,11 @@ function holdingSheet(id){
    +'<div class="two"><div class="field"><label for="f-cls">Classe</label><select id="f-cls" name="cls">'+opts+'</select></div>'
    +'<div class="field"><label for="f-inst">Instituição</label><select id="f-inst" name="inst">'+iopts+'</select></div></div>'
    +'<div class="field" id="g-newinst" hidden><label for="f-newinst">Nome da nova instituição</label><input id="f-newinst" name="newinst" autocomplete="off" placeholder="Ex.: Banco X"></div>'
-   +'<div id="g-unit" class="three"><div class="field"><label for="f-qty">Quantidade</label><input id="f-qty" name="qty" inputmode="decimal" value="'+numIn(x.qty)+'"></div>'
-   +'<div class="field"><label for="f-cost">Custo unitário (€)</label><input id="f-cost" name="cost" inputmode="decimal" value="'+numIn(x.cost)+'"></div>'
-   +'<div class="field"><label for="f-price">Preço atual (€)</label><input id="f-price" name="price" inputmode="decimal" value="'+numIn(x.price)+'"></div></div>'
+   +'<div id="g-unit"><div class="field"><label for="f-qty">Quantidade (unidades)</label><input id="f-qty" name="qty" inputmode="decimal" value="'+numIn(x.qty)+'"></div>'
+   +'<div class="two"><div class="field"><label for="f-cost" id="l-cost">Custo por unidade (€)</label><input id="f-cost" name="cost" inputmode="decimal" value="'+numIn(x.cost)+'"></div>'
+   +'<div class="field"><label for="f-costm">Introduzir como</label><select id="f-costm" name="costm"><option value="u">Por unidade</option><option value="t">Total pago</option></select></div></div>'
+   +'<div class="two"><div class="field"><label for="f-price" id="l-price">Preço atual por unidade (€)</label><input id="f-price" name="price" inputmode="decimal" value="'+numIn(x.price)+'"></div>'
+   +'<div class="field"><label for="f-pricem">Introduzir como</label><select id="f-pricem" name="pricem"><option value="u">Por unidade</option><option value="t">Valor total</option></select></div></div></div>'
    +'<div id="g-simple" class="two"><div class="field"><label for="f-inv">Investido (€)</label><input id="f-inv" name="inv" inputmode="decimal" value="'+numIn(x.qty*x.cost)+'"></div>'
    +'<div class="field"><label for="f-now">Valor atual (€)</label><input id="f-now" name="now" inputmode="decimal" value="'+numIn(x.qty*x.price)+'"></div></div>'
    +'<div class="field"><label for="f-date">Data do valor</label><input id="f-date" name="dt" type="date" value="'+todayStr()+'"></div>'
@@ -568,15 +570,21 @@ function holdingSheet(id){
 }
 function readHolding(){
   var f=$('#hf'),k=cls(f.elements.cls.value),unit=k&&k.unit;
-  if(unit)return {cls:k.id,qty:parseNum(f.elements.qty.value),cost:parseNum(f.elements.cost.value),price:parseNum(f.elements.price.value)};
+  if(unit){var q=parseNum(f.elements.qty.value),c=parseNum(f.elements.cost.value),pr=parseNum(f.elements.price.value);
+    if(f.elements.costm.value==='t')c=q>0?c/q:NaN;
+    if(f.elements.pricem.value==='t')pr=q>0?pr/q:NaN;
+    return {cls:k.id,qty:q,cost:c,price:pr}}
   return {cls:k?k.id:'',qty:1,cost:parseNum(f.elements.inv.value),price:parseNum(f.elements.now.value)};
 }
 function syncForm(){
   var f=$('#hf'); if(!f)return;
   var k=cls(f.elements.cls.value), unit=!!(k&&k.unit);
   $('#g-unit').hidden=!unit; $('#g-simple').hidden=unit; $('#g-newinst').hidden=f.elements.inst.value!=='__new__';
+  var cm=f.elements.costm.value==='t', pm=f.elements.pricem.value==='t';
+  $('#l-cost').textContent=cm?'Total pago (€)':'Custo por unidade (€)';
+  $('#l-price').textContent=pm?'Valor total atual (€)':'Preço atual por unidade (€)';
   var r=readHolding(), v=r.qty*r.price, c=r.qty*r.cost;
-  $('#pv').innerHTML=(isFinite(v)&&isFinite(c))?'Valor <b>'+esc(EUR.format(v))+'</b> · Mais-valia <b class="'+(v-c>=0?'up':'down')+'">'+esc(EUR.format(v-c))+'</b>':'Preencha os valores para ver o total.';
+  $('#pv').innerHTML=(isFinite(v)&&isFinite(c))?(unit&&isFinite(r.price)?esc(EUR.format(r.price))+' por unidade · ':'')+'Valor <b>'+esc(EUR.format(v))+'</b> · Mais-valia <b class="'+(v-c>=0?'up':'down')+'">'+esc(EUR.format(v-c))+'</b>':'Preencha os valores para ver o total.';
 }
 function secSheet(kind){
   var f=function(id,label,ac){return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" name="'+id+'" type="password" autocomplete="'+ac+'"></div>'};
@@ -742,7 +750,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){if(e.target.closest('#hf'))syncForm()});
 document.addEventListener('change',function(e){
-  if(e.target.id==='f-cls'||e.target.id==='f-inst')syncForm();
+  if(e.target.id==='f-cls'||e.target.id==='f-inst'||e.target.id==='f-costm'||e.target.id==='f-pricem')syncForm();
   if(e.target.id==='sec-auto'&&SEC){SEC.auto=Number(e.target.value);writeSec();toast('Guardado')}
   if(e.target.id==='file'){
     var f=e.target.files&&e.target.files[0]; if(!f)return;
