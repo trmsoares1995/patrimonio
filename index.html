@@ -545,7 +545,7 @@ function vHistorico(){
 /* ---------- sheets (forms) ---------- */
 function openSheet(html){var w=$('#sheetWrap');$('#sheet').innerHTML=html;w.hidden=false;var f=$('#sheet input,#sheet select');if(f&&window.matchMedia('(min-width:860px)').matches)f.focus()}
 function closeSheet(){$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
-function holdingSheet(id){
+function holdingSheet(id){linkSrc={cost:'u',price:'u'};
   var x=id?S.holdings.filter(function(h){return h.id===id})[0]:null;
   x=x||{id:'',name:'',cls:S.classes[0].id,inst:'',qty:1,cost:0,price:0};
   var opts=S.classes.map(function(k){return '<option value="'+esc(k.id)+'"'+(k.id===x.cls?' selected':'')+'>'+esc(k.name)+'</option>'}).join('');
@@ -557,10 +557,11 @@ function holdingSheet(id){
    +'<div class="field"><label for="f-inst">Instituição</label><select id="f-inst" name="inst">'+iopts+'</select></div></div>'
    +'<div class="field" id="g-newinst" hidden><label for="f-newinst">Nome da nova instituição</label><input id="f-newinst" name="newinst" autocomplete="off" placeholder="Ex.: Banco X"></div>'
    +'<div id="g-unit"><div class="field"><label for="f-qty">Quantidade (unidades)</label><input id="f-qty" name="qty" inputmode="decimal" value="'+numIn(x.qty)+'"></div>'
-   +'<div class="two"><div class="field"><label for="f-cost" id="l-cost">Custo por unidade (€)</label><input id="f-cost" name="cost" inputmode="decimal" value="'+numIn(x.cost)+'"></div>'
-   +'<div class="field"><label for="f-costm">Introduzir como</label><select id="f-costm" name="costm"><option value="u">Por unidade</option><option value="t">Total pago</option></select></div></div>'
-   +'<div class="two"><div class="field"><label for="f-price" id="l-price">Preço atual por unidade (€)</label><input id="f-price" name="price" inputmode="decimal" value="'+numIn(x.price)+'"></div>'
-   +'<div class="field"><label for="f-pricem">Introduzir como</label><select id="f-pricem" name="pricem"><option value="u">Por unidade</option><option value="t">Valor total</option></select></div></div></div>'
+   +'<div class="two"><div class="field"><label for="f-cost">Custo por unidade (€)</label><input id="f-cost" name="cost" inputmode="decimal" value="'+numIn(x.cost)+'"></div>'
+   +'<div class="field"><label for="f-costt">Total pago (€)</label><input id="f-costt" name="costt" inputmode="decimal" value="'+numIn(x.qty*x.cost)+'"></div></div>'
+   +'<div class="two"><div class="field"><label for="f-price">Preço atual por unidade (€)</label><input id="f-price" name="price" inputmode="decimal" value="'+numIn(x.price)+'"></div>'
+   +'<div class="field"><label for="f-pricet">Valor total atual (€)</label><input id="f-pricet" name="pricet" inputmode="decimal" value="'+numIn(x.qty*x.price)+'"></div></div>'
+   +'<p class="note">Preencha o preço por unidade ou o total: o outro campo é calculado.</p></div>'
    +'<div id="g-simple" class="two"><div class="field"><label for="f-inv">Investido (€)</label><input id="f-inv" name="inv" inputmode="decimal" value="'+numIn(x.qty*x.cost)+'"></div>'
    +'<div class="field"><label for="f-now">Valor atual (€)</label><input id="f-now" name="now" inputmode="decimal" value="'+numIn(x.qty*x.price)+'"></div></div>'
    +'<div class="field"><label for="f-date">Data do valor</label><input id="f-date" name="dt" type="date" value="'+todayStr()+'"></div>'
@@ -570,19 +571,13 @@ function holdingSheet(id){
 }
 function readHolding(){
   var f=$('#hf'),k=cls(f.elements.cls.value),unit=k&&k.unit;
-  if(unit){var q=parseNum(f.elements.qty.value),c=parseNum(f.elements.cost.value),pr=parseNum(f.elements.price.value);
-    if(f.elements.costm.value==='t')c=q>0?c/q:NaN;
-    if(f.elements.pricem.value==='t')pr=q>0?pr/q:NaN;
-    return {cls:k.id,qty:q,cost:c,price:pr}}
+  if(unit)return {cls:k.id,qty:parseNum(f.elements.qty.value),cost:parseNum(f.elements.cost.value),price:parseNum(f.elements.price.value)};
   return {cls:k?k.id:'',qty:1,cost:parseNum(f.elements.inv.value),price:parseNum(f.elements.now.value)};
 }
 function syncForm(){
   var f=$('#hf'); if(!f)return;
   var k=cls(f.elements.cls.value), unit=!!(k&&k.unit);
   $('#g-unit').hidden=!unit; $('#g-simple').hidden=unit; $('#g-newinst').hidden=f.elements.inst.value!=='__new__';
-  var cm=f.elements.costm.value==='t', pm=f.elements.pricem.value==='t';
-  $('#l-cost').textContent=cm?'Total pago (€)':'Custo por unidade (€)';
-  $('#l-price').textContent=pm?'Valor total atual (€)':'Preço atual por unidade (€)';
   var r=readHolding(), v=r.qty*r.price, c=r.qty*r.cost;
   $('#pv').innerHTML=(isFinite(v)&&isFinite(c))?(unit&&isFinite(r.price)?esc(EUR.format(r.price))+' por unidade · ':'')+'Valor <b>'+esc(EUR.format(v))+'</b> · Mais-valia <b class="'+(v-c>=0?'up':'down')+'">'+esc(EUR.format(v-c))+'</b>':'Preencha os valores para ver o total.';
 }
@@ -748,9 +743,27 @@ document.addEventListener('click',function(e){
   else if(a==='wipe')twoTap(t,function(){S=emptyState(S.classes,S.institutions);save();render();toast('Ativos e histórico apagados')});
   else if(a==='hide-toggle'){var on=!document.body.classList.contains('hide-values');document.body.classList.toggle('hide-values',on);try{localStorage.setItem(LSHIDE,on?'1':'')}catch(x){}}
 });
-document.addEventListener('input',function(e){if(e.target.closest('#hf'))syncForm()});
+var linkSrc={cost:'u',price:'u'};
+function linkFields(id){
+  var f=$('#hf'); if(!f)return;
+  var el=f.elements, q=parseNum(el.qty.value), set=function(n,v){el[n].value=numIn(v)};
+  var pairs={'f-cost':['cost','u','costt','cost'],'f-costt':['cost','t','costt','cost'],'f-price':['price','u','pricet','price'],'f-pricet':['price','t','pricet','price']};
+  if(id==='f-qty'){
+    ['cost','price'].forEach(function(k){
+      var t=k+'t';
+      if(linkSrc[k]==='u'){var u=parseNum(el[k].value);set(t,q*u)}
+      else{var tv=parseNum(el[t].value);set(k,q>0?tv/q:NaN)}
+    });return;
+  }
+  var d=pairs[id]; if(!d)return;
+  var k=d[0], isUnit=d[1]==='u', t=k+'t';
+  linkSrc[k]=d[1];
+  if(isUnit){var u=parseNum(el[k].value);set(t,q*u)}
+  else{var tv=parseNum(el[t].value);set(k,q>0?tv/q:NaN)}
+}
+document.addEventListener('input',function(e){if(e.target.closest('#hf')){linkFields(e.target.id);syncForm()}});
 document.addEventListener('change',function(e){
-  if(e.target.id==='f-cls'||e.target.id==='f-inst'||e.target.id==='f-costm'||e.target.id==='f-pricem')syncForm();
+  if(e.target.id==='f-cls'||e.target.id==='f-inst')syncForm();
   if(e.target.id==='sec-auto'&&SEC){SEC.auto=Number(e.target.value);writeSec();toast('Guardado')}
   if(e.target.id==='file'){
     var f=e.target.files&&e.target.files[0]; if(!f)return;
