@@ -389,8 +389,6 @@ function render(){
   var r=route(); $('#title').textContent=TITLES[r];
   document.querySelectorAll('#nav a').forEach(function(a){if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var html=(S.demo?'<div class="banner"><span>Estes são dados de exemplo. Limpe-os e comece com os seus.</span><button data-act="demo-clear">Limpar e começar</button></div>':'');
-  var nosec=false;try{nosec=!!localStorage.getItem(LSNOSEC)}catch(e){}
-  if(CAN_LOCK&&!SEC&&!nosec)html+='<div class="banner"><span>Proteja os seus dados com senha ou impressão digital.</span><span class="btns"><button data-act="sec-on">Ativar</button><button data-act="sec-dismiss">Agora não</button></span></div>';
   html+= r==='resumo'?vResumo():r==='ativos'?vAtivos():r==='classes'?vClasses():vHistorico();
   $('#view').innerHTML=html;
 }
