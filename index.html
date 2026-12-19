@@ -425,11 +425,23 @@ function donut(items,total){
   });
   return s+'</svg>';
 }
-function lastSnap(){return S.snaps.length?S.snaps[S.snaps.length-1]:null}
+function series(){
+  var ds={}; S.holdings.forEach(function(h){h.hist.forEach(function(e){ds[e.d]=1})});
+  var dates=Object.keys(ds).sort(), out=[];
+  dates.forEach(function(d){
+    var tot=0;
+    S.holdings.forEach(function(h){var v=null;for(var i=0;i<h.hist.length;i++){if(h.hist[i].d<=d)v=h.hist[i];else break}if(v)tot+=v.qty*v.price});
+    out.push({d:d,total:Math.round(tot*100)/100,auto:true});
+  });
+  var first=dates.length?dates[0]:'9999-99-99';
+  var old=S.snaps.filter(function(x){return x.d<first}).map(function(x){return {d:x.d,total:x.total,auto:false}});
+  return old.concat(out);
+}
+function lastSnap(){var t=todayStr(),l=series().filter(function(x){return x.d<t});return l.length?l[l.length-1]:null}
 function vResumo(){
   var c=calc(), snap=lastSnap(), delta='';
   if(snap){var dn=c.assets-snap.total; delta='<div class="delta"><b class="'+(dn>=0?'up':'down')+' money">'+(dn>0?'+':'')+esc(EUR.format(dn))+'</b> desde '+esc(fmtDate(snap.d))+'</div>'}
-  else delta='<div class="delta">Guarde um retrato para ver a evolução.</div>';
+  else delta='<div class="delta">A evolução aparece quando atualizar valores em datas diferentes.</div>';
   var items=S.classes.map(function(k){return {id:k.id,name:k.name,v:c.by[k.id].v,col:colorOf(k)}}).filter(function(x){return x.v>0}).sort(function(a,b){return b.v-a.v});
   var h='<section class="card hero"><div class="label">Património total</div><div class="big money">'+esc(EUR0.format(c.assets))+'</div>'+delta+'</section>';
   h+='<div class="stats"><div class="stat"><div class="label">Investido</div><div class="v money">'+esc(EUR0.format(c.cost))+'</div></div>'
@@ -442,7 +454,7 @@ function vResumo(){
     items.forEach(function(it){h+='<div class="leg"><span class="dot" style="background:'+it.col+'"></span><span class="n">'+esc(it.name)+'</span><span class="p"><span class="money num">'+esc(EUR0.format(it.v))+'</span> · '+esc(PCT0.format(it.v/c.assets))+'</span></div>'});
     h+='</div></div>';
   }
-  h+='</section>'+vInstCard(c)+'<div class="btns"><button class="btn primary" data-act="snap">Guardar retrato de hoje</button></div>';
+  h+='</section>'+vInstCard(c);
   return h;
 }
 function vInstCard(c){
@@ -524,15 +536,15 @@ function lineChart(pts){
   return s;
 }
 function vHistorico(){
-  var c=calc(), pts=S.snaps.map(function(s){return {d:s.d,net:s.total}});
+  var c=calc(), ser=series(), pts=ser.map(function(x){return {d:x.d,net:x.total}});
   var t=todayStr(); if(pts.length&&pts[pts.length-1].d!==t)pts.push({d:t,net:c.assets,live:true});
   var h='<section class="card"><h2>Evolução do património</h2>';
-  h+= pts.length>=2 ? lineChart(pts) : '<div class="empty">Guarde pelo menos um retrato para ver a evolução. Faça-o uma vez por mês.</div>';
-  h+='<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="snap">Guardar retrato de hoje</button></div></section>';
-  if(S.snaps.length){
+  h+= pts.length>=2 ? lineChart(pts) : '<div class="empty">O gráfico é calculado a partir do histórico de cada ativo. Atualize o valor de um ativo em datas diferentes para ver a evolução.</div>';
+  h+='<p class="note" style="margin:10px 0 0">Calculado automaticamente: em cada data, soma o último valor registado de cada ativo. Para corrigir um ponto, edite ou apague a linha no histórico do ativo.</p></section>';
+  if(ser.length){
     h+='<section class="list">';
-    S.snaps.slice().reverse().forEach(function(s){
-      h+='<div class="snap"><span class="d">'+esc(fmtDate(s.d))+'</span><span class="money num"><b>'+esc(EUR0.format(s.total))+'</b></span><button data-act="del-snap" data-d="'+esc(s.d)+'">Apagar</button></div>';
+    ser.slice().reverse().forEach(function(x){
+      h+='<div class="snap"><span class="d">'+esc(fmtDate(x.d))+'</span><span class="money num"><b>'+esc(EUR0.format(x.total))+'</b></span>'+(x.auto?'<span></span>':'<button data-act="del-snap" data-d="'+esc(x.d)+'">Apagar</button>')+'</div>';
     });
     h+='</section>';
   }
@@ -682,11 +694,6 @@ function classSheet(id){
 }
 
 /* ---------- actions ---------- */
-function snapshot(){
-  var c=calc(),t=todayStr();
-  S.snaps=S.snaps.filter(function(s){return s.d!==t}); S.snaps.push({d:t,total:Math.round(c.assets*100)/100});
-  S.snaps.sort(function(a,b){return a.d<b.d?-1:1}); save(); render(); toast('Retrato de hoje guardado');
-}
 function csvOut(){
   var q=function(s){s=String(s);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}, n=function(x){return String(Math.round(x*1e6)/1e6).replace('.',',')};
   var rows=[['Ativo','Classe','Instituição','Quantidade','Custo unitário','Preço atual','Valor atual','Mais-valia']];
@@ -734,7 +741,6 @@ document.addEventListener('click',function(e){
   else if(a==='sec-dismiss'){try{localStorage.setItem(LSNOSEC,'1')}catch(x){}render()}
   else if(a==='bio-on'){bioEnable().then(function(){render();toast('Impressão digital ativada')}).catch(function(){toast('Não foi possível ativar a impressão digital.')})}
   else if(a==='bio-off'){delete SEC.bio;writeSec();keyDel().catch(function(){});render();toast('Impressão digital desativada')}
-  else if(a==='snap')snapshot();
   else if(a==='del-snap')twoTap(t,function(){var d=t.dataset.d;S.snaps=S.snaps.filter(function(s){return s.d!==d});save();render()});
   else if(a==='demo-clear'){S=emptyState(S.classes,S.institutions);save();render();toast('Pode começar a adicionar os seus ativos')}
   else if(a==='export-json')saveFile('patrimonio-'+todayStr()+'.json',JSON.stringify(S,null,1),'application/json');
