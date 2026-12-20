@@ -556,8 +556,13 @@ function vHistorico(){
 }
 
 /* ---------- sheets (forms) ---------- */
-function openSheet(html){var w=$('#sheetWrap');$('#sheet').innerHTML=html;w.hidden=false;var f=$('#sheet input,#sheet select');if(f&&window.matchMedia('(min-width:860px)').matches)f.focus()}
-function closeSheet(){$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
+var sheetPushed=false;
+function openSheet(html){var w=$('#sheetWrap');if(!sheetPushed){try{history.pushState({sheet:1},'');sheetPushed=true}catch(x){}}$('#sheet').innerHTML=html;w.hidden=false;var f=$('#sheet input,#sheet select');if(f&&window.matchMedia('(min-width:860px)').matches)f.focus()}
+function closeSheet(fromPop){
+  $('#sheetWrap').hidden=true;$('#sheet').innerHTML='';
+  if(sheetPushed){sheetPushed=false;if(fromPop!==true){try{history.back()}catch(x){}}}
+}
+window.addEventListener('popstate',function(){var w=$('#sheetWrap');if(w&&!w.hidden)closeSheet(true)});
 function holdingSheet(id){linkSrc={cost:'u',price:'u'};
   var x=id?S.holdings.filter(function(h){return h.id===id})[0]:null;
   x=x||{id:'',name:'',cls:S.classes[0].id,inst:'',qty:1,cost:0,price:0};
