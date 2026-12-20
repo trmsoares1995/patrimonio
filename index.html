@@ -652,7 +652,7 @@ function holdingSheet(id,tpl){linkSrc={cost:'u',price:'u'};
    +'<div class="field"><label for="f-matur">Vencimento / prescrição (opcional)</label><input id="f-matur" name="matur" type="date" value="'+esc(x.matur||'')+'"></div></div>'
    +'<div class="two"><div class="field"><label for="f-acc">Juros calculados</label><select id="f-acc" name="acc"><option value="d"'+(x.acc==='d'?' selected':'')+'>Ao dia</option><option value="m"'+(x.acc==='d'||x.acc==='f'?'':' selected')+'>Ao mês</option><option value="f"'+(x.acc==='f'?' selected':'')+'>Na data final</option></select></div>'
    +'<div class="field"><label>País</label><label class="flag" title="Portugal" aria-label="Portugal"><input type="checkbox" name="pt"'+(x.pt?' checked':'')+'><span class="fl" aria-hidden="true">🇵🇹</span></label></div></div></div>'
-   +'<div class="field"><label for="f-date">Data do valor</label><input id="f-date" name="dt" type="date" value="'+todayStr()+'"></div>'
+   +'<div class="field"><label for="f-date">Data do valor</label><input id="f-date" name="dt" type="date" value="'+(x.dt||todayStr())+'"></div>'
    +'<div class="preview" id="pv"></div><div class="err" id="err" role="alert"></div>'
    +'<div class="btns"><button class="btn primary" type="submit">Guardar</button><button class="btn" type="button" data-act="close-sheet">Cancelar</button>'+(isNew?'':(x.closed?'<button class="btn" type="button" data-act="reopen-h">Reabrir</button>':'<button class="btn" type="button" data-act="resg-h">Resgatar</button><button class="btn" type="button" data-act="close-h">Encerrar</button>')+'<button class="btn danger" type="button" data-act="del-h">Apagar</button>')+'</div></form>'+(isNew?'':histSection(x)));
   syncForm();
@@ -854,7 +854,7 @@ function rowMenu(id){
 function dupHolding(id){
   var h=S.holdings.filter(function(x){return x.id===id})[0]; if(!h)return;
   var c=JSON.parse(JSON.stringify(h));
-  c.id='';c.name=h.name+' (cópia)';c.hist=[];c.closed='';c.exit=null;
+  var f0=h.hist[0];c.id='';c.qty=f0.qty;c.price=f0.price;c.dt=f0.d;c.hist=[];c.closed='';c.exit=null;c.res=[];
   closeSheet();
   setTimeout(function(){holdingSheet('',c)},60);
 }
