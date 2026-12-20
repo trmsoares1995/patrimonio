@@ -288,7 +288,7 @@ function migrate(d){
   var cs=(Array.isArray(d.classes)&&d.classes.length)?d.classes.map(function(c){return {id:String(c.id||uid()),name:String(c.name||'Sem nome'),unit:!!c.unit,juros:!!c.juros,color:PK[c.color]?c.color:'cinza'}}):defaultClasses();
   var ids={}; cs.forEach(function(c){ids[c.id]=1});
   var hs=(Array.isArray(d.holdings)?d.holdings:[]).map(function(h){
-    var o={id:String(h.id||uid()),name:String(h.name||'Sem nome'),cls:String(h.cls||''),place:String(h.place||''),inst:String(h.inst||''),qty:num(h.qty),cost:num(h.cost),price:num(h.price),rate:num(h.rate),matur:isDate(h.matur)?String(h.matur):'',acc:(h.acc==='d'||h.acc==='f')?h.acc:'m',owner:String(h.owner||''),pt:!!h.pt,closed:isDate(h.closed)?String(h.closed):'',exit:(h.exit==null||h.exit==='')?null:num(h.exit)};
+    var o={id:String(h.id||uid()),name:String(h.name||'Sem nome'),cls:String(h.cls||''),place:String(h.place||''),inst:String(h.inst||''),qty:num(h.qty),cost:num(h.cost),price:num(h.price),rate:num(h.rate),matur:isDate(h.matur)?String(h.matur):'',acc:(h.acc==='d'||h.acc==='f')?h.acc:'m',owner:String(h.owner||''),pt:!!h.pt,closed:isDate(h.closed)?String(h.closed):'',res:Array.isArray(h.res)?h.res.filter(function(r){return r&&isDate(r.d)}).map(function(r){return {d:String(r.d),amount:num(r.amount),tax:num(r.tax),cost:num(r.cost),gain:num(r.gain)}}):[],exit:(h.exit==null||h.exit==='')?null:num(h.exit)};
     o.hist=(Array.isArray(h.hist)?h.hist:[]).filter(function(e){return e&&isDate(e.d)}).map(function(e){return {d:String(e.d),qty:num(e.qty),price:num(e.price)}}).sort(byDate);
     if(!o.hist.length)o.hist=[{d:todayStr(),qty:o.qty,price:o.price}];
     return o});
@@ -654,7 +654,7 @@ function holdingSheet(id,tpl){linkSrc={cost:'u',price:'u'};
    +'<div class="field"><label>País</label><label class="flag" title="Portugal" aria-label="Portugal"><input type="checkbox" name="pt"'+(x.pt?' checked':'')+'><span class="fl" aria-hidden="true">🇵🇹</span></label></div></div></div>'
    +'<div class="field"><label for="f-date">Data do valor</label><input id="f-date" name="dt" type="date" value="'+todayStr()+'"></div>'
    +'<div class="preview" id="pv"></div><div class="err" id="err" role="alert"></div>'
-   +'<div class="btns"><button class="btn primary" type="submit">Guardar</button><button class="btn" type="button" data-act="close-sheet">Cancelar</button>'+(isNew?'':(x.closed?'<button class="btn" type="button" data-act="reopen-h">Reabrir</button>':'<button class="btn" type="button" data-act="close-h">Encerrar</button>')+'<button class="btn danger" type="button" data-act="del-h">Apagar</button>')+'</div></form>'+(isNew?'':histSection(x)));
+   +'<div class="btns"><button class="btn primary" type="submit">Guardar</button><button class="btn" type="button" data-act="close-sheet">Cancelar</button>'+(isNew?'':(x.closed?'<button class="btn" type="button" data-act="reopen-h">Reabrir</button>':'<button class="btn" type="button" data-act="resg-h">Resgatar</button><button class="btn" type="button" data-act="close-h">Encerrar</button>')+'<button class="btn danger" type="button" data-act="del-h">Apagar</button>')+'</div></form>'+(isNew?'':histSection(x)));
   syncForm();
 }
 function readHolding(){
@@ -725,9 +725,41 @@ async function afterUnlock(){
   S=d||emptyState();
   $('#lock').hidden=true; $('#app').hidden=false; render();
 }
+function resSection(x){
+  if(!x.res||!x.res.length)return '';
+  var tot=0,gain=0,tax=0;x.res.forEach(function(r){tot+=r.amount;gain+=r.gain;tax+=r.tax});
+  var h='<div class="hist"><h3>Resgates</h3><p class="note" style="margin:0 0 8px">Total resgatado '+esc(EUR.format(tot))+' · Mais-valia realizada '+esc(EUR.format(gain))+(tax>0?' · Imposto retido '+esc(EUR.format(tax)):'')+'</p><div class="list">';
+  x.res.slice().reverse().forEach(function(r){
+    h+='<div class="snap"><span class="d">'+esc(fmtDate(r.d))+'</span><span class="money num"><b>'+esc(EUR.format(r.amount))+'</b><small style="color:var(--muted)"> · '+(r.gain>=0?'+':'')+esc(EUR.format(r.gain))+'</small></span><span></span></div>';
+  });
+  return h+'</div></div>';
+}
+function resgSheet(id){
+  var x=S.holdings.filter(function(h){return h.id===id})[0]; if(!x)return;
+  var last=x.hist[x.hist.length-1].d, d0=todayStr()<last?last:todayStr();
+  openSheet('<form id="rg" data-id="'+esc(id)+'" novalidate><h2 id="sheetTitle">Resgate parcial</h2>'
+   +'<p class="note" style="margin-top:0">'+esc(x.name)+' vale agora <b>'+esc(EUR.format(val(x)))+'</b>. O valor e o investido diminuem na mesma proporção, e fica registada a mais-valia do resgate.</p>'
+   +'<div class="field"><label for="r-date">Data do resgate</label><input id="r-date" name="rd" type="date" value="'+d0+'" min="'+esc(last)+'"></div>'
+   +'<div class="two"><div class="field"><label for="r-amt">Valor resgatado (€)</label><input id="r-amt" name="ra" inputmode="decimal" placeholder="Valor bruto"></div>'
+   +'<div class="field"><label for="r-tax">Imposto retido (€, opcional)</label><input id="r-tax" name="rt" inputmode="decimal" placeholder="0"></div></div>'
+   +'<div class="preview" id="r-pv" aria-live="polite">Indique o valor resgatado.</div>'
+   +'<div class="err" id="err" role="alert"></div><div class="btns"><button class="btn primary" type="submit">Registar resgate</button><button class="btn" type="button" data-act="close-sheet">Cancelar</button></div></form>');
+}
+function resgCalc(x,A,T){
+  var V=val(x),C=cst(x),f=A/V;
+  return {V:V,f:f,cost:C*f,gain:A-C*f,left:V-A,costLeft:C*(1-f),net:A-(T>0?T:0)};
+}
+function resgPreview(){
+  var f=$('#rg'); if(!f)return;
+  var x=S.holdings.filter(function(h){return h.id===f.dataset.id})[0], A=parseNum(f.elements.ra.value), T=parseNum(f.elements.rt.value), pv=$('#r-pv');
+  if(!x||!(A>0)){pv.textContent='Indique o valor resgatado.';return}
+  if(A>=val(x)){pv.innerHTML='O valor é igual ou superior ao do ativo. Para o resgatar por inteiro, use <b>Encerrar</b>.';return}
+  var r=resgCalc(x,A,T);
+  pv.innerHTML='Fica com <b>'+esc(EUR.format(r.left))+'</b> (investido '+esc(EUR.format(r.costLeft))+')<br>Mais-valia deste resgate: <b class="'+(r.gain>=0?'up':'down')+'">'+esc(EUR.format(r.gain))+'</b>'+(T>0?'<br>Recebe líquido: <b>'+esc(EUR.format(r.net))+'</b>':'');
+}
 function histSection(x){
   var k=cls(x.cls), hs=x.hist.slice().reverse(), many=x.hist.length>1;
-  var h='<div class="hist"><h3>Histórico deste ativo</h3>';
+  var h=resSection(x)+'<div class="hist"><h3>Histórico deste ativo</h3>';
   if(many)h+='<div class="hist-chart">'+lineChart(x.hist.map(function(e){return {d:e.d,net:e.qty*e.price}}))+'</div>';
   h+='<div class="list">';
   hs.forEach(function(e){
@@ -884,6 +916,7 @@ document.addEventListener('click',function(e){
     }
   }
   else if(a==='close-h')closeSheetFor($('#hf').dataset.id);
+  else if(a==='resg-h')resgSheet($('#hf').dataset.id);
   else if(a==='reopen-h'){var rh=S.holdings.filter(function(h){return h.id===$('#hf').dataset.id})[0];if(rh){rh.closed='';rh.exit=null;save();closeSheet();render();toast('Ativo reaberto')}}
   else if(a==='del-hist')twoTap(t,function(){
     var id=t.dataset.id,d=t.dataset.d,h=S.holdings.filter(function(x){return x.id===id})[0];
@@ -922,7 +955,7 @@ function linkFields(id){
   if(isUnit){var u=parseNum(el[k].value);set(t,q*u)}
   else{var tv=parseNum(el[t].value);set(k,q>0?tv/q:NaN)}
 }
-document.addEventListener('input',function(e){if(e.target.closest('#hf')){linkFields(e.target.id);syncForm()}});
+document.addEventListener('input',function(e){if(e.target.closest('#rg'))resgPreview();else if(e.target.closest('#hf')){linkFields(e.target.id);syncForm()}});
 document.addEventListener('change',function(e){
   if(e.target.id==='f-cls'||e.target.id==='f-inst'||e.target.id==='f-own')syncForm();
   if(e.target.id==='sec-auto'&&SEC){SEC.auto=Number(e.target.value);writeSec();toast('Guardado')}
@@ -954,13 +987,26 @@ document.addEventListener('submit',function(e){
     var kk=cls(r.cls),jr=!!(kk&&kk.juros);
     var rt=jr?parseNum(f.elements.rate.value):0, mt=jr?f.elements.matur.value:'';
     if(jr&&f.elements.rate.value.trim()!==''&&!(rt>=0)){err.textContent='A taxa tem de ser um número.';return}
-    var rec={id:f.dataset.id||uid(),name:name,cls:r.cls,inst:instId,owner:ownId,qty:r.qty,cost:r.cost,price:r.price,rate:rt>0?rt:0,matur:isDate(mt)?mt:'',acc:f.elements.acc.value,pt:jr&&f.elements.pt.checked,closed:old?old.closed:'',exit:old?old.exit:null,hist:old?old.hist.slice():[]};
+    var rec={id:f.dataset.id||uid(),name:name,cls:r.cls,inst:instId,owner:ownId,qty:r.qty,cost:r.cost,price:r.price,rate:rt>0?rt:0,matur:isDate(mt)?mt:'',acc:f.elements.acc.value,pt:jr&&f.elements.pt.checked,closed:old?old.closed:'',exit:old?old.exit:null,res:old?old.res:[],hist:old?old.hist.slice():[]};
     var ed=f.dataset.editd||'';
     if(!old||ed||old.qty!==r.qty||old.price!==r.price){
       rec.hist=rec.hist.filter(function(e){return e.d!==dt&&e.d!==ed}); rec.hist.push({d:dt,qty:r.qty,price:r.price}); rec.hist.sort(byDate);
       var le=rec.hist[rec.hist.length-1]; rec.qty=le.qty; rec.price=le.price;
     }
     var i=S.holdings.findIndex(function(h){return h.id===rec.id}); if(i>-1)S.holdings[i]=rec; else S.holdings.push(rec);
+  }else if(f.id==='rg'){
+    var rh=S.holdings.filter(function(h){return h.id===f.dataset.id})[0], rd=f.elements.rd.value, ra=parseNum(f.elements.ra.value), rt=f.elements.rt.value.trim()===''?0:parseNum(f.elements.rt.value);
+    if(!rh)return;
+    var rlast=rh.hist[rh.hist.length-1].d;
+    if(!isDate(rd)){err.textContent='Escolha uma data válida.';return}
+    if(rd<rlast){err.textContent='A data não pode ser anterior à última atualização do ativo ('+fmtDate(rlast)+').';return}
+    if(!(ra>0)){err.textContent='Indique o valor resgatado.';return}
+    if(ra>=val(rh)){err.textContent='O valor resgatado tem de ser inferior ao valor do ativo. Para resgatar tudo, use Encerrar.';return}
+    if(!(rt>=0)){err.textContent='O imposto tem de ser um número.';return}
+    var rc=resgCalc(rh,ra,rt), kk2=cls(rh.cls);
+    if(kk2&&kk2.unit)rh.qty=rh.qty*(1-rc.f); else{rh.cost=rh.cost*(1-rc.f);rh.price=rh.price*(1-rc.f)}
+    rh.hist=rh.hist.filter(function(e){return e.d!==rd});rh.hist.push({d:rd,qty:rh.qty,price:rh.price});rh.hist.sort(function(a,b){return a.d<b.d?-1:1});
+    rh.res=(rh.res||[]).concat([{d:rd,amount:ra,tax:rt>0?rt:0,cost:rc.cost,gain:rc.gain}]);
   }else if(f.id==='xf'){
     var xh=S.holdings.filter(function(h){return h.id===f.dataset.id})[0], xd=f.elements.xd.value, xv=f.elements.xv.value.trim();
     if(!xh)return;
